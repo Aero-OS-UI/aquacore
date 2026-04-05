@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AquaCore - Hardware Benchmark</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        :root {
+            --brand-blue: #2563eb;
+            --brand-dark: #0f172a;
+            --panel-bg: rgba(30, 41, 59, 0.7);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            background-color: var(--brand-dark);
+            color: #e2e8f0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Clean Background */
+        .bg-pattern {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background-image: radial-gradient(#334155 1px, transparent 1px);
+            background-size: 32px 32px;
+            opacity: 0.1;
+            z-index: -2;
+        }
+
+        nav {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+        }
+
+        .inner-panel {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .btn-primary {
+            background: var(--brand-blue);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            transition: all 0.2s;
+            font-weight: 600;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #1d4ed8;
+            transform: translateY(-1px);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            filter: grayscale(0.5);
+        }
+
+        .progress-container {
+            background: rgba(0,0,0,0.3);
+            height: 6px;
+            border-radius: 3px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--brand-blue);
+            transition: width 0.3s ease;
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        .active-core { background-color: var(--brand-blue) !important; }
+
+        .lang-btn { cursor: pointer; opacity: 0.4; transition: opacity 0.2s; }
+        .lang-btn.active { opacity: 1; color: #60a5fa; font-weight: 600; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="pb-10">
+
+    <div class="bg-pattern"></div>
+
+    <!-- NAVBAR -->
+    <nav class="mb-8">
+        <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2 cursor-pointer" onclick="showView('home-view')">
+                <span class="text-2xl font-black tracking-tight text-white">AquaCore</span>
+            </div>
+            <div class="flex items-center gap-4 sm:gap-6">
+                <button class="text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all" onclick="showView('home-view')" data-i18n="navHome">HOME</button>
+                <button class="text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all" onclick="showView('bench-view')" data-i18n="navTest">TEST</button>
+                <button class="text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition-all" onclick="showView('leaderboard-view')" data-i18n="navRank">RANKINGS</button>
+                
+                <div class="flex border-l border-white/10 pl-4 text-xs font-mono">
+                    <span class="lang-btn active" onclick="setLang('en')" id="lang-en">EN</span>
+                    <span class="mx-2 text-white/20">/</span>
+                    <span class="lang-btn" onclick="setLang('es')" id="lang-es">ES</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-5xl mx-auto px-4">
+
+        <!-- HOME VIEW -->
+        <div id="home-view" class="panel p-8 md:p-12 transition-all duration-500">
+            <div class="text-center mb-10">
+                <h2 class="text-3xl md:text-4xl font-bold text-white mb-3" data-i18n="title">Hardware Performance Diagnostics</h2>
+                <p class="text-slate-400 text-sm md:text-base max-w-2xl mx-auto" data-i18n="subtitle">Standardized testing protocol to evaluate processor computation and memory bandwidth capabilities.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+                <div class="inner-panel p-6">
+                    <h3 class="text-blue-400 font-semibold mb-4 border-b border-white/10 pb-2 text-sm uppercase tracking-wide" data-i18n="hwDetected">System Information</h3>
+                    <div class="space-y-3 text-sm">
+                        <div class="flex justify-between"><span class="text-slate-400" data-i18n="logicCores">Logical Cores:</span> <span id="sys-cores" class="text-white mono font-bold">--</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400" data-i18n="platform">Platform:</span> <span id="sys-os" class="text-white mono">--</span></div>
+                        <div class="flex justify-between"><span class="text-slate-400" data-i18n="browser">Environment:</span> <span id="sys-browser" class="text-white mono">--</span></div>
+                        
+                        <!-- Manual CPU Entry (Visible only on PC) -->
+                        <div id="cpu-input-container" class="pt-3 mt-3 border-t border-white/10 hidden">
+                            <label class="block text-xs text-slate-400 mb-1" data-i18n="exactCpuLabel">Exact CPU Model (Optional)</label>
+                            <input type="text" id="manual-cpu" class="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 transition-colors placeholder:text-slate-600" placeholder="e.g. Intel Xeon E5-1660 v3">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="inner-panel p-6">
+                    <h3 class="text-blue-400 font-semibold mb-4 border-b border-white/10 pb-2 text-sm uppercase tracking-wide" data-i18n="methodology">Test Protocol</h3>
+                    <ul class="text-sm text-slate-400 space-y-2 list-disc pl-4" data-i18n="methodText">
+                        <li><b>Single-Core:</b> Sequential floating-point mathematics to measure single-thread performance.</li>
+                        <li><b>Multi-Core:</b> High-concurrency workload distributed across all available logical cores.</li>
+                        <li><b>Memory:</b> High-speed sequential read/write operations in volatile memory.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-center gap-4">
+                <button onclick="showView('bench-view')" class="btn-primary px-10 py-3" data-i18n="btnStart">RUN DIAGNOSTIC</button>
+                <button onclick="showView('leaderboard-view')" class="px-10 py-3 bg-transparent border border-slate-600 text-slate-300 rounded hover:bg-slate-800 transition-colors" data-i18n="btnRank">VIEW RANKINGS</button>
+            </div>
+        </div>
+
+        <!-- BENCHMARK VIEW -->
+        <div id="bench-view" class="panel p-6 md:p-10 hidden transition-all duration-500">
+            <div class="flex flex-col md:flex-row justify-between gap-8 mb-8">
+                <div class="flex-1">
+                    <h2 class="text-xl font-bold text-white mb-1" data-i18n="stressChamber">Diagnostic Execution</h2>
+                    <p id="bench-status" class="text-blue-400 text-xs uppercase tracking-widest font-semibold" data-i18n="statusPrep">Ready</p>
+                    <div class="progress-container mt-3 mb-6"><div id="bench-progress" class="progress-bar"></div></div>
+                    
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="inner-panel p-3">
+                            <span class="text-[10px] text-slate-500 font-semibold uppercase" data-i18n="singleScore">Single-Core</span>
+                            <div id="score-single" class="text-xl font-bold text-white mono">0</div>
+                        </div>
+                        <div class="inner-panel p-3">
+                            <span class="text-[10px] text-slate-500 font-semibold uppercase" data-i18n="multiScore">Multi-Core</span>
+                            <div id="score-multi" class="text-xl font-bold text-white mono">0</div>
+                        </div>
+                        <div class="inner-panel p-3">
+                            <span class="text-[10px] text-slate-500 font-semibold uppercase" data-i18n="memScore">Memory</span>
+                            <div id="score-mem" class="text-xl font-bold text-white mono">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="w-full md:w-72">
+                    <div class="inner-panel p-3 h-full flex flex-col bg-slate-900 border-none">
+                        <span class="text-[10px] text-slate-500 font-semibold uppercase mb-2" data-i18n="kernelMon">System Log</span>
+                        <div id="bench-console" class="flex-1 text-[10px] mono text-slate-400 overflow-y-auto h-32 md:h-40 leading-relaxed">
+                            > Core runtime initialized...<br>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="inner-panel p-4 mb-8">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-xs text-slate-400 font-medium" data-i18n="threadAct">CPU Thread Activity</span>
+                    <span id="load-pct" class="text-xs mono text-blue-400 font-bold">0%</span>
+                </div>
+                <div id="cores-grid" class="flex flex-wrap gap-2 justify-center"></div>
+            </div>
+
+            <div class="text-center border-t border-white/5 pt-6">
+                <button id="btn-start-bench" class="btn-primary px-12 py-3" data-i18n="btnTest">START TEST</button>
+            </div>
+        </div>
+
+        <!-- RESULTS VIEW -->
+        <div id="results-view" class="panel p-10 md:p-16 hidden text-center">
+            <h2 class="text-slate-400 font-semibold uppercase tracking-widest text-xs mb-2" data-i18n="idxPower">Final CPU Score</h2>
+            <div id="final-cpu" class="text-5xl md:text-7xl font-black text-white mono mb-6">0</div>
+            
+            <div class="max-w-md mx-auto mb-8">
+                <div class="inner-panel p-5 text-sm text-slate-300" data-i18n="indexMsg">
+                    Your result has been successfully recorded and processed into the database.
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-center gap-3">
+                <button onclick="showView('leaderboard-view')" class="btn-primary px-8 py-2" data-i18n="btnRank">VIEW RANKINGS</button>
+                <button onclick="showView('bench-view')" class="px-8 py-2 bg-transparent border border-slate-600 text-slate-300 rounded hover:bg-slate-800 transition-colors" data-i18n="btnRetry">RETRY TEST</button>
+            </div>
+        </div>
+
+        <!-- LEADERBOARD VIEW -->
+        <div id="leaderboard-view" class="panel p-6 md:p-8 hidden transition-all duration-500">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b border-white/10 pb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white" data-i18n="hof">Rankings</h2>
+                    <p class="text-slate-400 text-sm" data-i18n="hofSub">Global performance scores.</p>
+                </div>
+                
+                <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+                    <!-- Search Bar -->
+                    <input type="text" id="lb-search" class="bg-slate-900 border border-slate-700 rounded px-3 py-1.5 text-sm text-white focus:outline-none focus:border-blue-500 placeholder:text-slate-600 w-full sm:w-48" placeholder="Search CPU/Device...">
+                    
+                    <!-- Filters -->
+                    <div class="flex bg-slate-900 rounded border border-slate-700 overflow-hidden shrink-0" id="tab-filters">
+                        <button class="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600" data-filter="all" data-i18n="tabAll">ALL</button>
+                        <button class="px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white" data-filter="PC">PC</button>
+                        <button class="px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white" data-filter="Mobile">MOBILE</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="inner-panel overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse whitespace-nowrap">
+                        <thead>
+                            <tr class="bg-slate-900/50 text-[10px] text-slate-400 font-semibold tracking-wider uppercase border-b border-white/10">
+                                <th class="p-3 w-12 text-center">#</th>
+                                <th class="p-3" data-i18n="thDevice">DEVICE / CPU</th>
+                                <th class="p-3 text-right" data-i18n="thSingle">SINGLE</th>
+                                <th class="p-3 text-right" data-i18n="thMulti">MULTI</th>
+                                <th class="p-3 text-right text-blue-400 font-bold" data-i18n="thTotal">TOTAL (CPU)</th>
+                                <th class="p-3 text-right" data-i18n="thMem">MEMORY</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lb-body" class="text-sm divide-y divide-slate-800/50">
+                            <!-- Injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="mt-4 text-center">
+                <button id="btn-load-more" class="px-6 py-2 text-xs font-medium text-slate-400 hover:text-white border border-slate-700 rounded hover:bg-slate-800 transition-colors hidden" data-i18n="btnLoadMore">LOAD MORE</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, serverTimestamp, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- i18n Dictionary ---
+        const translations = {
+            en: {
+                navHome: "HOME", navTest: "TEST", navRank: "RANKINGS",
+                title: "Hardware Performance Diagnostics",
+                subtitle: "Standardized testing protocol to evaluate processor computation and memory bandwidth capabilities.",
+                hwDetected: "System Information",
+                logicCores: "Logical Cores:", platform: "Platform:", browser: "Environment:",
+                exactCpuLabel: "Exact CPU Model (Optional)",
+                methodology: "Test Protocol",
+                methodText: "<li><b>Single-Core:</b> Sequential floating-point mathematics to measure single-thread performance.</li><li><b>Multi-Core:</b> High-concurrency workload distributed across all available logical cores.</li><li><b>Memory:</b> High-speed sequential read/write operations in volatile memory.</li>",
+                btnStart: "RUN DIAGNOSTIC", btnRank: "VIEW RANKINGS", btnTest: "START TEST", btnRetry: "RETRY TEST", btnLoadMore: "LOAD MORE",
+                stressChamber: "Diagnostic Execution", statusPrep: "Ready",
+                singleScore: "Single-Core", multiScore: "Multi-Core", memScore: "Memory",
+                kernelMon: "System Log", threadAct: "CPU Thread Activity",
+                idxPower: "Final CPU Score", scoreCPU: "Total CPU Score",
+                indexMsg: "Your result has been successfully recorded and processed into the database.",
+                hof: "Rankings", hofSub: "Global performance scores. Best score per device.",
+                tabAll: "ALL",
+                thDevice: "DEVICE / CPU", thSingle: "SINGLE", thMulti: "MULTI", thTotal: "TOTAL (CPU)", thMem: "MEMORY",
+                logStart: "Starting diagnostic sequence...", logPhase1: "Testing Single-Core...", logPhase2: "Testing Multi-Core...", logPhase3: "Testing Memory Bandwidth...", logSaved: "Score synchronized with database."
+            },
+            es: {
+                navHome: "INICIO", navTest: "TEST", navRank: "RANKINGS",
+                title: "Diagnóstico de Rendimiento",
+                subtitle: "Protocolo estandarizado para evaluar la capacidad de cálculo del procesador y el ancho de banda de la memoria.",
+                hwDetected: "Información del Sistema",
+                logicCores: "Hilos Lógicos:", platform: "Plataforma:", browser: "Entorno:",
+                exactCpuLabel: "Modelo exacto de CPU (Opcional)",
+                methodology: "Protocolo de Prueba",
+                methodText: "<li><b>Mono-Núcleo:</b> Matemáticas de precisión flotante secuencial.</li><li><b>Multi-Núcleo:</b> Carga de alta concurrencia distribuida en todos los hilos.</li><li><b>Memoria:</b> Operaciones secuenciales de lectura/escritura a alta velocidad.</li>",
+                btnStart: "INICIAR DIAGNÓSTICO", btnRank: "VER RANKINGS", btnTest: "INICIAR PRUEBA", btnRetry: "REPETIR PRUEBA", btnLoadMore: "CARGAR MÁS",
+                stressChamber: "Ejecución de Diagnóstico", statusPrep: "Listo",
+                singleScore: "Mono-Núcleo", multiScore: "Multi-Núcleo", memScore: "Memoria",
+                kernelMon: "Registro del Sistema", threadAct: "Actividad de Hilos (CPU)",
+                idxPower: "Puntuación Final CPU", scoreCPU: "Total CPU Score",
+                indexMsg: "Tu resultado ha sido procesado y guardado exitosamente en la base de datos.",
+                hof: "Rankings", hofSub: "Puntuaciones globales. Mejor resultado por dispositivo.",
+                tabAll: "TODOS",
+                thDevice: "DISPOSITIVO / CPU", thSingle: "MONO", thMulti: "MULTI", thTotal: "TOTAL (CPU)", thMem: "MEMORIA",
+                logStart: "Iniciando secuencia...", logPhase1: "Evaluando Mono-Núcleo...", logPhase2: "Evaluando Multi-Núcleo...", logPhase3: "Evaluando Ancho de Banda...", logSaved: "Puntuación sincronizada con la base de datos."
+            }
+        };
+
+        let currentLang = 'en';
+        window.setLang = (lang) => {
+            currentLang = lang;
+            document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`lang-${lang}`).classList.add('active');
+            
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if(translations[lang][key]) el.innerHTML = translations[lang][key];
+            });
+            renderLeaderboard();
+        };
+
+        // --- Hardware Detection ---
+        function detectHardware() {
+            const ua = navigator.userAgent;
+            const cores = navigator.hardwareConcurrency || 4;
+            const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+            
+            let displayMain = "";
+            let displaySub = "";
+
+            if (isMobile) {
+                const androidMatch = ua.match(/Android.*?; (.*?) Build/);
+                if (androidMatch && androidMatch[1]) {
+                    displayMain = androidMatch[1];
+                } else if (ua.includes("iPhone")) {
+                    displayMain = "Apple iPhone";
+                } else if (ua.includes("iPad")) {
+                    displayMain = "Apple iPad";
+                } else {
+                    displayMain = "Mobile Device";
+                }
+                displaySub = `${cores}-Core Mobile Processor`;
+                document.getElementById('cpu-input-container').classList.add('hidden');
+            } else {
+                const arch = (ua.includes("Win64") || ua.includes("x64") || ua.includes("Macintosh")) ? "x86_64" : "Unknown Arch";
+                displayMain = `Desktop Processor`;
+                displaySub = `${cores}-Core, ${arch}`;
+                document.getElementById('cpu-input-container').classList.remove('hidden');
+            }
+
+            return { isMobile, displayMain, displaySub, cores };
+        }
+
+        const hwInfo = detectHardware();
+        const platform = navigator.platform || "Web";
+        const browser = navigator.userAgent.includes("Chrome") ? "Chrome" : 
+                        navigator.userAgent.includes("Firefox") ? "Firefox" : "Safari";
+
+        // Init UI
+        document.getElementById('sys-cores').innerText = hwInfo.cores;
+        document.getElementById('sys-os').innerText = platform;
+        document.getElementById('sys-browser').innerText = browser;
+        document.getElementById('lb-search').placeholder = currentLang === 'en' ? "Search CPU/Device..." : "Buscar Dispositivo/CPU...";
+
+        const grid = document.getElementById('cores-grid');
+        for(let i=0; i<hwInfo.cores; i++) {
+            const dot = document.createElement('div');
+            dot.className = 'w-6 h-6 rounded bg-slate-800 border border-slate-700 transition-colors duration-200';
+            dot.id = `core-${i}`;
+            grid.appendChild(dot);
+        }
+
+        // --- Firebase Config & Strict Auth Pattern ---
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'aquacore-pro';
+        
+        let db;
+        let currentUser = null;
+        
+        if (Object.keys(firebaseConfig).length > 0) {
+            const app = initializeApp(firebaseConfig);
+            const auth = getAuth(app);
+            db = getFirestore(app);
+            
+            const initAuth = async () => {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            };
+            
+            initAuth();
+
+            onAuthStateChanged(auth, (user) => {
+                currentUser = user;
+                if(user) fetchLeaderboard(); // Only fetch if user is properly set
+            });
+        }
+
+        // --- Navigation ---
+        window.showView = (id) => {
+            const views = ['home-view', 'bench-view', 'results-view', 'leaderboard-view'];
+            views.forEach(v => document.getElementById(v).classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            if(id === 'leaderboard-view') fetchLeaderboard();
+        };
+
+        const log = (msg, color = "#94a3b8") => {
+            const cons = document.getElementById('bench-console');
+            const entry = document.createElement('div');
+            entry.className = "mb-1";
+            entry.innerHTML = `<span class="opacity-50">[${new Date().toLocaleTimeString()}]</span> <span style="color: ${color}">> ${msg}</span>`;
+            cons.appendChild(entry);
+            cons.scrollTop = cons.scrollHeight;
+        };
+
+        // --- Worker Logic ---
+        const workerCode = `
+            self.onmessage = function(e) {
+                const start = performance.now();
+                let sum = 0;
+                for(let i=0; i<e.data.iters; i++) { sum += Math.sqrt(i) * Math.sin(i); }
+                self.postMessage({ duration: performance.now() - start });
+            };
+        `;
+        const workerBlob = new Blob([workerCode], {type: 'application/javascript'});
+        const workerUrl = URL.createObjectURL(workerBlob);
+
+        async function runBenchmark() {
+            const btn = document.getElementById('btn-start-bench');
+            btn.disabled = true;
+            
+            const prog = document.getElementById('bench-progress');
+            const status = document.getElementById('bench-status');
+            log(translations[currentLang].logStart, "#60a5fa");
+            
+            // Check manual CPU input
+            const manualCpuInput = document.getElementById('manual-cpu').value.trim();
+            const finalDisplayMain = manualCpuInput !== "" && !hwInfo.isMobile ? manualCpuInput : hwInfo.displayMain;
+
+            try {
+                // PHASE 1: Single
+                status.innerText = translations[currentLang].logPhase1;
+                prog.style.width = "10%";
+                document.getElementById('core-0').classList.add('active-core');
+                
+                const startS = performance.now();
+                let x = 0;
+                for(let i=0; i<100000000; i++) x += Math.atan(i);
+                const durS = performance.now() - startS;
+                const scoreS = Math.round((400000 / durS) * 100);
+                
+                document.getElementById('score-single').innerText = scoreS.toLocaleString();
+                document.getElementById('core-0').classList.remove('active-core');
+
+                // PHASE 2: Multi
+                status.innerText = translations[currentLang].logPhase2;
+                prog.style.width = "50%";
+                document.getElementById('load-pct').innerText = "100%";
+                
+                const workers = [];
+                const promises = [];
+                const iters = 20000000;
+
+                for(let i=0; i<hwInfo.cores; i++) {
+                    document.getElementById(`core-${i}`).classList.add('active-core');
+                    const w = new Worker(workerUrl);
+                    workers.push(w);
+                    promises.push(new Promise(res => {
+                        w.onmessage = res;
+                        w.postMessage({ iters });
+                    }));
+                }
+
+                const startM = performance.now();
+                await Promise.all(promises);
+                const durM = performance.now() - startM;
+                const scoreM = Math.round(((iters * hwInfo.cores) / durM) * 10);
+                
+                document.getElementById('score-multi').innerText = scoreM.toLocaleString();
+                
+                workers.forEach(w => w.terminate());
+                for(let i=0; i<hwInfo.cores; i++) document.getElementById(`core-${i}`).classList.remove('active-core');
+                document.getElementById('load-pct').innerText = "0%";
+
+                // PHASE 3: Memory
+                status.innerText = translations[currentLang].logPhase3;
+                prog.style.width = "85%";
+                const startMem = performance.now();
+                const memArr = new Float64Array(10000000);
+                for(let i=0; i<memArr.length; i++) memArr[i] = i * 1.1;
+                const durMem = performance.now() - startMem;
+                const scoreMem = Math.round(1000000 / durMem);
+                document.getElementById('score-mem').innerText = scoreMem.toLocaleString();
+
+                // SAVE & FINISH
+                prog.style.width = "100%";
+                const totalCPU = scoreS + scoreM; 
+                
+                // CRITICAL FIREBASE WRITE FIX: Only proceed if currentUser is fully loaded
+                if (db && currentUser) {
+                    try {
+                        await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard'), {
+                            uid: currentUser.uid,
+                            displayMain: finalDisplayMain,
+                            displaySub: hwInfo.displaySub,
+                            type: hwInfo.isMobile ? 'Mobile' : 'PC',
+                            single: scoreS,
+                            multi: scoreM,
+                            mem: scoreMem,
+                            total: totalCPU,
+                            timestamp: serverTimestamp()
+                        });
+                        log(translations[currentLang].logSaved, "#4ade80");
+                    } catch (e) {
+                        console.error("Firestore error:", e);
+                        log("Error saving to database.", "#f87171");
+                    }
+                } else {
+                    log("User not authenticated, result not saved.", "#f87171");
+                }
+
+                setTimeout(() => {
+                    document.getElementById('final-cpu').innerText = totalCPU.toLocaleString();
+                    showView('results-view');
+                }, 800);
+
+            } catch (err) {
+                log("SYSTEM ERROR: " + err.message, "#f87171");
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // --- Leaderboard State & Logic ---
+        let allUniqueRecords = [];
+        let currentFilter = 'all';
+        let searchQuery = '';
+        let displayLimit = 10;
+
+        async function fetchLeaderboard() {
+            if (!db || !currentUser) return; // Guard clause
+            
+            try {
+                // Fetch up to 500 records to process top scores locally
+                const q = query(collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard'), orderBy('total', 'desc'), limit(500));
+                const snap = await getDocs(q);
+                
+                const uniqueMap = new Map();
+                
+                snap.forEach(doc => {
+                    const data = doc.data();
+                    // Deduplication logic: Keep only the best 'total' score per UID
+                    if (!uniqueMap.has(data.uid) || uniqueMap.get(data.uid).total < data.total) {
+                        uniqueMap.set(data.uid, data);
+                    }
+                });
+
+                // Convert map back to array and sort descending
+                allUniqueRecords = Array.from(uniqueMap.values()).sort((a,b) => b.total - a.total);
+                displayLimit = 10; // Reset limit on fresh fetch
+                renderLeaderboard();
+            } catch (e) {
+                console.error("Fetch leaderboard error:", e);
+            }
+        }
+
+        function renderLeaderboard() {
+            const body = document.getElementById('lb-body');
+            body.innerHTML = '';
+
+            // Apply Filters and Search
+            const filtered = allUniqueRecords.filter(r => {
+                const matchTab = currentFilter === 'all' || r.type === currentFilter;
+                const matchSearch = r.displayMain?.toLowerCase().includes(searchQuery) || 
+                                    r.displaySub?.toLowerCase().includes(searchQuery);
+                return matchTab && matchSearch;
+            });
+
+            // Apply Pagination
+            const recordsToDisplay = filtered.slice(0, displayLimit);
+
+            recordsToDisplay.forEach((r, i) => {
+                const tr = document.createElement('tr');
+                tr.className = r.uid === currentUser?.uid ? "bg-blue-900/20 border-l-2 border-blue-500" : "hover:bg-white/5 transition-colors";
+                
+                let deviceHTML = `<div class="text-white font-medium">${r.displayMain || "Unknown"}</div>`;
+                if (r.displaySub) {
+                    deviceHTML += `<div class="text-[10px] text-slate-500 mt-0.5">${r.displaySub}</div>`;
+                }
+
+                tr.innerHTML = `
+                    <td class="p-3 text-center mono text-slate-500 text-xs">${i+1}</td>
+                    <td class="p-3">${deviceHTML}</td>
+                    <td class="p-3 text-right mono text-slate-300">${(r.single || 0).toLocaleString()}</td>
+                    <td class="p-3 text-right mono text-slate-300">${(r.multi || 0).toLocaleString()}</td>
+                    <td class="p-3 text-right mono text-blue-400 font-bold">${(r.total || 0).toLocaleString()}</td>
+                    <td class="p-3 text-right mono text-slate-400 text-xs">${(r.mem || 0).toLocaleString()}</td>
+                `;
+                body.appendChild(tr);
+            });
+
+            // Handle "Load More" button visibility
+            const btnLoadMore = document.getElementById('btn-load-more');
+            if (filtered.length > displayLimit) {
+                btnLoadMore.classList.remove('hidden');
+            } else {
+                btnLoadMore.classList.add('hidden');
+            }
+        }
+
+        // --- Event Listeners ---
+        document.getElementById('btn-start-bench').addEventListener('click', runBenchmark);
+
+        // Load More button
+        document.getElementById('btn-load-more').addEventListener('click', () => {
+            displayLimit += 10;
+            renderLeaderboard();
+        });
+
+        // Search Input
+        document.getElementById('lb-search').addEventListener('input', (e) => {
+            searchQuery = e.target.value.toLowerCase();
+            displayLimit = 10; // Reset limit when searching
+            renderLeaderboard();
+        });
+
+        // Tabs
+        document.querySelectorAll('#tab-filters button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#tab-filters button').forEach(b => {
+                    b.classList.remove('text-white', 'bg-blue-600');
+                    b.classList.add('text-slate-400');
+                });
+                btn.classList.add('text-white', 'bg-blue-600');
+                currentFilter = btn.dataset.filter;
+                displayLimit = 10; // Reset limit when changing tabs
+                renderLeaderboard();
+            });
+        });
+
+        // Initialize language
+        setLang('en');
+        document.getElementById('lb-search').addEventListener('focus', () => {
+             document.getElementById('lb-search').placeholder = '';
+        });
+        document.getElementById('lb-search').addEventListener('blur', () => {
+             if(document.getElementById('lb-search').value === '') {
+                 document.getElementById('lb-search').placeholder = currentLang === 'en' ? "Search CPU/Device..." : "Buscar Dispositivo/CPU...";
+             }
+        });
+    </script>
+</body>
+</html>
